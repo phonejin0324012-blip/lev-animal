@@ -1,0 +1,362 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUsername(username) {
+      return username is string && username.size() >= 2 && username.size() <= 40 && username.matches('^[a-zA-Z0-9_\\-\\.]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidAnimal(data, docId) {
+      return data.keys().hasAll(['id', 'name', 'species', 'gender', 'age', 'status', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'species', 'gender', 'age', 'status', 'notes', 'createdAt', 'updatedAt'])
+        && data.id == docId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.species is string && data.species.size() >= 1 && data.species.size() <= 40
+        && data.gender in ['암컷', '수컷', '미상']
+        && data.age is string && data.age.size() >= 1 && data.age.size() <= 30
+        && data.status in ['보호중', '치료중', '입양대기', '입양완료']
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaffMember(data, docId) {
+      return data.keys().hasAll(['id', 'name', 'username', 'role', 'createdAt'])
+        && data.keys().hasOnly(['id', 'name', 'username', 'role', 'createdAt'])
+        && data.id == docId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 50
+        && isValidUsername(data.username)
+        && data.role in ['staff', 'admin']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStaffCredential(data, usernameParam) {
+      return data.keys().hasAll(['username', 'staffId', 'name', 'passwordHash', 'salt', 'createdAt'])
+        && data.keys().hasOnly(['username', 'staffId', 'name', 'role', 'passwordHash', 'salt', 'createdAt'])
+        && data.username == usernameParam
+        && isValidUsername(data.username)
+        && isValidId(data.staffId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 50
+        && (!('role' in data) || data.role in ['staff', 'admin'])
+        && data.passwordHash is string && data.passwordHash.size() >= 32 && data.passwordHash.size() <= 256
+        && data.salt is string && data.salt.size() >= 16 && data.salt.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStaffActivity(data, usernameParam) {
+      return data.keys().hasAll(['username', 'name', 'role', 'status', 'currentMenu', 'currentPath', 'lastAction', 'screenSnapshot', 'updatedAt'])
+        && data.keys().hasOnly(['username', 'name', 'role', 'status', 'currentMenu', 'currentPath', 'lastAction', 'screenSnapshot', 'updatedAt'])
+        && data.username == usernameParam
+        && isValidUsername(data.username)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 50
+        && data.role in ['staff', 'admin']
+        && data.status in ['online', 'offline', 'locked']
+        && data.currentMenu in ['animals', 'patients', 'worklogs', 'funerals', 'chat', 'meeting']
+        && data.currentPath is string && data.currentPath.size() <= 120
+        && data.lastAction is string && data.lastAction.size() <= 200
+        && data.screenSnapshot is string && data.screenSnapshot.size() <= 4000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaffLock(data, usernameParam) {
+      return data.keys().hasAll(['username', 'targetName', 'locked', 'errorCode', 'errorMessage', 'lockedBy', 'updatedAt'])
+        && data.keys().hasOnly(['username', 'targetName', 'locked', 'errorCode', 'errorMessage', 'lockedBy', 'updatedAt'])
+        && data.username == usernameParam
+        && isValidUsername(data.username)
+        && data.targetName is string && data.targetName.size() >= 1 && data.targetName.size() <= 50
+        && data.locked is bool
+        && data.errorCode is string && data.errorCode.size() >= 1 && data.errorCode.size() <= 40
+        && data.errorMessage is string && data.errorMessage.size() >= 1 && data.errorMessage.size() <= 300
+        && data.lockedBy is string && data.lockedBy.size() >= 1 && data.lockedBy.size() <= 40
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPatient(data, docId) {
+      return data.keys().hasAll(['id', 'animalName', 'species', 'symptomReason', 'severity', 'recordedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'animalName', 'species', 'symptomReason', 'severity', 'recordedBy', 'createdAt', 'updatedAt'])
+        && data.id == docId
+        && data.animalName is string && data.animalName.size() >= 1 && data.animalName.size() <= 60
+        && data.species is string && data.species.size() >= 1 && data.species.size() <= 40
+        && data.symptomReason is string && data.symptomReason.size() >= 1 && data.symptomReason.size() <= 600
+        && data.severity in ['경증', '치료중', '집중치료', '회복완료']
+        && data.recordedBy is string && data.recordedBy.size() >= 1 && data.recordedBy.size() <= 50
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkLog(data, docId) {
+      return data.keys().hasAll(['id', 'logDate', 'workContent', 'specialNotes', 'authorName', 'authorUsername', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'logDate', 'workContent', 'specialNotes', 'authorName', 'authorUsername', 'createdAt', 'updatedAt'])
+        && data.id == docId
+        && data.logDate is string && data.logDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.workContent is string && data.workContent.size() >= 1 && data.workContent.size() <= 2000
+        && data.specialNotes is string && data.specialNotes.size() <= 1000
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 50
+        && data.authorUsername is string && data.authorUsername.size() >= 1 && data.authorUsername.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFuneral(data, docId) {
+      return data.keys().hasAll(['id', 'animalName', 'species', 'guardianName', 'scheduledAt', 'serviceType', 'status', 'memo', 'registeredBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'animalName', 'species', 'guardianName', 'scheduledAt', 'serviceType', 'status', 'memo', 'registeredBy', 'createdAt', 'updatedAt'])
+        && data.id == docId
+        && data.animalName is string && data.animalName.size() >= 1 && data.animalName.size() <= 60
+        && data.species is string && data.species.size() >= 1 && data.species.size() <= 40
+        && data.guardianName is string && data.guardianName.size() >= 1 && data.guardianName.size() <= 50
+        && data.scheduledAt is string && data.scheduledAt.size() >= 1 && data.scheduledAt.size() <= 40
+        && data.serviceType in ['기본장례', '추모예식', '수목장', '봉안당']
+        && data.status in ['예약접수', '진행중', '안치완료']
+        && data.memo is string && data.memo.size() <= 500
+        && data.registeredBy is string && data.registeredBy.size() >= 1 && data.registeredBy.size() <= 50
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data, docId) {
+      return data.keys().hasAll(['id', 'senderName', 'senderUsername', 'senderRole', 'text', 'fileName', 'fileUrl', 'fileSize', 'fileMimeType', 'createdAt'])
+        && data.keys().hasOnly(['id', 'senderName', 'senderUsername', 'senderRole', 'text', 'fileName', 'fileUrl', 'fileSize', 'fileMimeType', 'createdAt'])
+        && data.id == docId
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 50
+        && data.senderUsername is string && data.senderUsername.size() >= 1 && data.senderUsername.size() <= 40
+        && data.senderRole in ['superadmin', 'admin', 'staff']
+        && data.text is string && data.text.size() <= 1000
+        && data.fileName is string && data.fileName.size() <= 200
+        && data.fileUrl is string && data.fileUrl.size() <= 300
+        && (data.fileUrl == '' || data.fileUrl.matches('^/api/chat/files/[a-zA-Z0-9_\\-\\.]+$'))
+        && (data.text.size() > 0 || data.fileUrl.size() > 0)
+        && (data.fileSize is int || data.fileSize is float) && data.fileSize >= 0 && data.fileSize <= 10485760
+        && data.fileMimeType is string && data.fileMimeType.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMeetingRoom(data, docId) {
+      return data.keys().hasAll(['id', 'roomId', 'title', 'status', 'hostUsername', 'hostName', 'startedAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'roomId', 'title', 'status', 'hostUsername', 'hostName', 'startedAt', 'updatedAt'])
+        && data.id == docId
+        && isValidId(data.roomId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.status in ['active', 'ended']
+        && isValidUsername(data.hostUsername)
+        && data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 50
+        && data.startedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMeetingParticipant(data, peerIdParam) {
+      return data.keys().hasAll(['peerId', 'roomId', 'username', 'name', 'role', 'audioEnabled', 'videoEnabled', 'screenEnabled', 'handRaised', 'handRaisedAtMs', 'joinedAt', 'updatedAt'])
+        && data.keys().hasOnly(['peerId', 'roomId', 'username', 'name', 'role', 'audioEnabled', 'videoEnabled', 'screenEnabled', 'handRaised', 'handRaisedAtMs', 'joinedAt', 'updatedAt'])
+        && data.peerId == peerIdParam
+        && isValidId(data.peerId)
+        && isValidId(data.roomId)
+        && isValidUsername(data.username)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 50
+        && data.role in ['superadmin', 'admin', 'staff']
+        && data.audioEnabled is bool
+        && data.videoEnabled is bool
+        && data.screenEnabled is bool
+        && data.handRaised is bool
+        && (data.handRaisedAtMs is int || data.handRaisedAtMs is float) && data.handRaisedAtMs >= 0
+        && data.joinedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMeetingSignal(data, signalIdParam) {
+      return data.keys().hasAll(['id', 'roomId', 'fromPeerId', 'toPeerId', 'type', 'payload', 'createdAt'])
+        && data.keys().hasOnly(['id', 'roomId', 'fromPeerId', 'toPeerId', 'type', 'payload', 'createdAt'])
+        && data.id == signalIdParam
+        && isValidId(data.id)
+        && isValidId(data.roomId)
+        && isValidId(data.fromPeerId)
+        && isValidId(data.toPeerId)
+        && data.type in ['offer', 'answer', 'ice', 'renegotiate']
+        && data.payload is string && data.payload.size() <= 16000
+        && data.createdAt is timestamp;
+    }
+
+    // Connection check document
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // Admitted animals
+    match /animals/{animalId} {
+      allow get: if isValidId(animalId);
+      allow list: if request.query.limit != null && request.query.limit <= 100;
+      allow create: if isValidId(animalId)
+        && isValidAnimal(incoming(), animalId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(animalId)
+        && isValidAnimal(incoming(), animalId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'species', 'gender', 'age', 'status', 'notes', 'updatedAt'])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(animalId);
+    }
+
+    // Staff & regular admin directory (no credentials)
+    match /staff/{staffId} {
+      allow get: if isValidId(staffId);
+      allow list: if request.query.limit != null && request.query.limit <= 100;
+      allow create: if isValidId(staffId)
+        && isValidStaffMember(incoming(), staffId)
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(staffId)
+        && isValidStaffMember(incoming(), staffId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['role'])
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(staffId);
+    }
+
+    // Isolated staff/admin credentials (single-doc get by exact username only, no listing)
+    match /staff_auth/{username} {
+      allow get: if isValidUsername(username);
+      allow list: if false;
+      allow create: if isValidUsername(username)
+        && isValidStaffCredential(incoming(), username)
+        && incoming().createdAt == request.time;
+      allow update: if isValidUsername(username)
+        && isValidStaffCredential(incoming(), username)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['role'])
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidUsername(username);
+    }
+
+    // Real-time staff activity & live screen mirror snapshots
+    match /staff_activity/{username} {
+      allow get: if isValidUsername(username);
+      allow list: if request.query.limit != null && request.query.limit <= 100;
+      allow create: if isValidUsername(username)
+        && isValidStaffActivity(incoming(), username)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidUsername(username)
+        && isValidStaffActivity(incoming(), username)
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidUsername(username);
+    }
+
+    // Remote error-code lockout controlled by Super Admin
+    match /staff_locks/{username} {
+      allow get: if isValidUsername(username);
+      allow list: if request.query.limit != null && request.query.limit <= 100;
+      allow create: if isValidUsername(username)
+        && isValidStaffLock(incoming(), username)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidUsername(username)
+        && isValidStaffLock(incoming(), username)
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidUsername(username);
+    }
+
+    // Hospital patients
+    match /patients/{patientId} {
+      allow get: if isValidId(patientId);
+      allow list: if request.query.limit != null && request.query.limit <= 100;
+      allow create: if isValidId(patientId)
+        && isValidPatient(incoming(), patientId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(patientId)
+        && isValidPatient(incoming(), patientId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['animalName', 'species', 'symptomReason', 'severity', 'updatedAt'])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(patientId);
+    }
+
+    // Work logs
+    match /work_logs/{logId} {
+      allow get: if isValidId(logId);
+      allow list: if request.query.limit != null && request.query.limit <= 100;
+      allow create: if isValidId(logId)
+        && isValidWorkLog(incoming(), logId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(logId)
+        && isValidWorkLog(incoming(), logId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['logDate', 'workContent', 'specialNotes', 'updatedAt'])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(logId);
+    }
+
+    // Funeral records
+    match /funerals/{funeralId} {
+      allow get: if isValidId(funeralId);
+      allow list: if request.query.limit != null && request.query.limit <= 100;
+      allow create: if isValidId(funeralId)
+        && isValidFuneral(incoming(), funeralId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(funeralId)
+        && isValidFuneral(incoming(), funeralId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['animalName', 'species', 'guardianName', 'scheduledAt', 'serviceType', 'status', 'memo', 'updatedAt'])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(funeralId);
+    }
+
+    // Staff chat messages
+    match /chat_messages/{messageId} {
+      allow get: if isValidId(messageId);
+      allow list: if request.query.limit != null && request.query.limit <= 100;
+      allow create: if isValidId(messageId)
+        && isValidChatMessage(incoming(), messageId)
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(messageId);
+    }
+
+    // Real-time meeting rooms & WebRTC signaling
+    match /meetings/{meetingId} {
+      allow get: if isValidId(meetingId);
+      allow list: if request.query.limit != null && request.query.limit <= 20;
+      allow create: if isValidId(meetingId)
+        && isValidMeetingRoom(incoming(), meetingId)
+        && incoming().startedAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(meetingId)
+        && isValidMeetingRoom(incoming(), meetingId)
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(meetingId);
+
+      match /participants/{peerId} {
+        allow get: if isValidId(meetingId) && isValidId(peerId);
+        allow list: if isValidId(meetingId) && request.query.limit != null && request.query.limit <= 100;
+        allow create: if isValidId(meetingId) && isValidId(peerId)
+          && isValidMeetingParticipant(incoming(), peerId)
+          && incoming().joinedAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(meetingId) && isValidId(peerId)
+          && isValidMeetingParticipant(incoming(), peerId)
+          && incoming().updatedAt == request.time;
+        allow delete: if isValidId(meetingId) && isValidId(peerId);
+      }
+
+      match /signals/{signalId} {
+        allow get: if isValidId(meetingId) && isValidId(signalId);
+        allow list: if isValidId(meetingId) && request.query.limit != null && request.query.limit <= 200;
+        allow create: if isValidId(meetingId) && isValidId(signalId)
+          && isValidMeetingSignal(incoming(), signalId)
+          && incoming().createdAt == request.time;
+        allow delete: if isValidId(meetingId) && isValidId(signalId);
+      }
+    }
+  }
+}

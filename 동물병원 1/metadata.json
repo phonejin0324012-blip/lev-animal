@@ -1,0 +1,6 @@
+{
+  "name": "리브 동물센터",
+  "description": "주식회사 리브 동물센터 공식 홈페이지 및 동물보호·동물병원·장례서비스 통합 업무시스템",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
